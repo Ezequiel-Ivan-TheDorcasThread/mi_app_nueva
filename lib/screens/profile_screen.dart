@@ -54,6 +54,114 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  void _showWorkshopContactModal(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          backgroundColor: Colors.white,
+          title: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Contacto del Taller',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              ),
+              IconButton(
+                icon: const Icon(Icons.close, size: 20),
+                onPressed: () => Navigator.pop(dialogContext),
+              ),
+            ],
+          ),
+          content: StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance
+                .collection('usuarios')
+                .where('rol', isEqualTo: 'costurera')
+                .limit(1)
+                .snapshots(),
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const SizedBox(
+                  height: 100,
+                  child: Center(child: CircularProgressIndicator(color: Color(0xFFD49B9B))),
+                );
+              }
+
+              final docs = snapshot.data?.docs ?? [];
+              if (docs.isEmpty) {
+                return const Text('No hay datos de contacto disponibles.');
+              }
+
+              final data = docs.first.data() as Map<String, dynamic>;
+              final String nombre = data['nombre'] ?? 'Costurera';
+              final String telefono = (data['telefono'] ?? '').toString().trim().isNotEmpty
+                  ? data['telefono']
+                  : 'No registrado';
+              final String correo = (data['correo'] ?? '').toString().trim().isNotEmpty
+                  ? data['correo']
+                  : 'No registrado';
+              final String direccion = (data['direccion'] ?? '').toString().trim().isNotEmpty
+                  ? data['direccion']
+                  : 'No registrada';
+
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Divider(),
+                  const SizedBox(height: 8),
+                  _buildContactDetail('ENCARGADA / TALLER', nombre),
+                  const SizedBox(height: 12),
+                  _buildContactDetail('TELÉFONO', telefono),
+                  const SizedBox(height: 12),
+                  _buildContactDetail('CORREO ELECTRÓNICO', correo),
+                  const SizedBox(height: 12),
+                  _buildContactDetail('DIRECCIÓN', direccion),
+                ],
+              );
+            },
+          ),
+          actions: [
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF4A403A),
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text(
+                  'Cerrar ventana',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildContactDetail(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: Colors.grey, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.black87),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final String? uid = FirebaseAuth.instance.currentUser?.uid;
@@ -286,6 +394,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             icon: const Icon(Icons.straighten, color: Colors.white, size: 18),
                             label: const Text(
                               'Consultar Mis Medidas',
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF4A403A),
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: () => _showWorkshopContactModal(context),
+                            icon: const Icon(Icons.storefront_outlined, color: Colors.white, size: 18),
+                            label: const Text(
+                              'Ver datos de contacto del taller',
                               style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
                             ),
                           ),

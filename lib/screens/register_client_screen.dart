@@ -17,7 +17,7 @@ class _RegisterClientScreenState extends State<RegisterClientScreen> {
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _addressController = TextEditingController();
-  final TextEditingController _tempPasswordController = TextEditingController(text: 'Costura2024*');
+  final TextEditingController _passwordController = TextEditingController();
   bool _isSaving = false;
 
   @override
@@ -26,7 +26,7 @@ class _RegisterClientScreenState extends State<RegisterClientScreen> {
     _phoneController.dispose();
     _emailController.dispose();
     _addressController.dispose();
-    _tempPasswordController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
@@ -37,6 +37,28 @@ class _RegisterClientScreenState extends State<RegisterClientScreen> {
 
     FirebaseApp? secondaryApp;
     try {
+      final String nuevoNombre = _fullNameController.text.trim();
+
+      // 1. Verificar en Firestore si ya existe un usuario con el mismo nombre
+      final existingUsers = await FirebaseFirestore.instance.collection('usuarios').get();
+      final bool nombreDuplicado = existingUsers.docs.any((doc) {
+        final nombreGuardado = (doc.data()['nombre'] ?? '').toString().trim().toLowerCase();
+        return nombreGuardado == nuevoNombre.toLowerCase();
+      });
+
+      if (nombreDuplicado) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Ya existe un usuario registrado con el nombre "$nuevoNombre".'),
+              backgroundColor: const Color(0xFFC62828),
+            ),
+          );
+        }
+        return;
+      }
+
+      // 2. Si el nombre está disponible, crear la cuenta en Firebase Auth
       secondaryApp = await Firebase.initializeApp(
         name: 'SecondaryApp',
         options: Firebase.app().options,
@@ -45,26 +67,34 @@ class _RegisterClientScreenState extends State<RegisterClientScreen> {
       final UserCredential userCredential =
           await FirebaseAuth.instanceFor(app: secondaryApp).createUserWithEmailAndPassword(
         email: _emailController.text.trim(),
-        password: _tempPasswordController.text.trim(),
+        password: _passwordController.text.trim(),
       );
 
       final String newUid = userCredential.user!.uid;
 
+      // 3. Guardar datos en Firestore
       await FirebaseFirestore.instance.collection('usuarios').doc(newUid).set({
-        'nombre': _fullNameController.text.trim(),
+        'nombre': nuevoNombre,
         'correo': _emailController.text.trim(),
         'telefono': _phoneController.text.trim(),
         'direccion': _addressController.text.trim(),
         'rol': 'cliente',
         'fecha_registro': FieldValue.serverTimestamp(),
         'activo': true,
+        'medidas': {
+          'busto': '0',
+          'cintura': '0',
+          'cadera': '0',
+          'talle': '0',
+          'fecha_actualizacion': 'Sin toma de medidas',
+        },
       });
 
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Clienta ${_fullNameController.text.trim()} registrada en Firebase'),
+          content: Text('Clienta $nuevoNombre registrada en Firebase'),
           backgroundColor: const Color(0xFF2E7D32),
         ),
       );
@@ -211,11 +241,13 @@ class _RegisterClientScreenState extends State<RegisterClientScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text('Contraseña temporal asignada *', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    const Text('Contraseña *', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                     const SizedBox(height: 8),
                     TextFormField(
-                      controller: _tempPasswordController,
+                      controller: _passwordController,
                       decoration: InputDecoration(
+                        hintText: 'Mínimo 6 caracteres',
+                        hintStyle: const TextStyle(color: Colors.grey, fontSize: 12),
                         filled: true,
                         fillColor: const Color(0xFFF2F0EB),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -224,11 +256,15 @@ class _RegisterClientScreenState extends State<RegisterClientScreen> {
                           borderSide: BorderSide.none,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'La clienta podrá cambiar esta contraseña al ingresar por primera vez.',
-                      style: TextStyle(color: Colors.grey, fontSize: 11),
+                      validator: (value) {
+                        if (value == null || value.trim().isEmpty) {
+                          return 'Ingresa una contraseña';
+                        }
+                        if (value.trim().length < 6) {
+                          return 'Debe tener al menos 6 caracteres';
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 24),
                     SizedBox(

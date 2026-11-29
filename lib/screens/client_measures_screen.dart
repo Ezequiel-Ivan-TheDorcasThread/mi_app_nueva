@@ -36,11 +36,11 @@ class ClientMeasuresScreen extends StatelessWidget {
                 final String nombre = data?['nombre'] ?? 'Clienta';
                 final medidas = data?['medidas'] as Map<String, dynamic>?;
 
-                final String busto = '${medidas?['busto'] ?? '92'} cm';
-                final String cintura = '${medidas?['cintura'] ?? '74'} cm';
-                final String cadera = '${medidas?['cadera'] ?? '101'} cm';
-                final String talle = '${medidas?['talle'] ?? '42'} cm';
-                final String fechaAct = medidas?['fecha_actualizacion'] ?? '12 abril 2024';
+                final String busto = '${medidas?['busto'] ?? '0'} cm';
+                final String cintura = '${medidas?['cintura'] ?? '0'} cm';
+                final String cadera = '${medidas?['cadera'] ?? '0'} cm';
+                final String talle = '${medidas?['talle'] ?? '0'} cm';
+                final String fechaAct = medidas?['fecha_actualizacion'] ?? 'Sin toma de medidas';
 
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(16.0),

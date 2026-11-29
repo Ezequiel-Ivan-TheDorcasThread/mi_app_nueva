@@ -13,6 +13,20 @@ class CatalogScreen extends StatefulWidget {
 }
 
 class _CatalogScreenState extends State<CatalogScreen> {
+  void _openFullDetail(String title, String description, String tipo, String? fotoBase64) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => _CatalogDetailScreen(
+          title: title,
+          description: description,
+          tipo: tipo,
+          fotoBase64: fotoBase64,
+        ),
+      ),
+    );
+  }
+
   void _deleteItem(String docId, String title) {
     showDialog(
       context: context,
@@ -50,6 +64,11 @@ class _CatalogScreenState extends State<CatalogScreen> {
         );
       },
     );
+  }
+
+  String _extractTipo(Map<String, dynamic> item) {
+    final raw = (item['tipo'] ?? item['tipo_publicacion'] ?? item['categoria'] ?? '').toString().trim();
+    return raw;
   }
 
   @override
@@ -146,13 +165,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
                     crossAxisCount: 2,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    childAspectRatio: 0.72,
+                    childAspectRatio: 0.68,
                   ),
                   itemBuilder: (context, index) {
                     final doc = docs[index];
                     final item = doc.data() as Map<String, dynamic>;
                     final String title = item['titulo'] ?? 'Prenda';
                     final String subtitle = item['descripcion'] ?? '';
+                    final String tipo = _extractTipo(item);
                     final String? fotoBase64 = item['foto_base64'];
 
                     return Container(
@@ -161,37 +181,57 @@ class _CatalogScreenState extends State<CatalogScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Expanded(
-                            child: Container(
-                              width: double.infinity,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFE8E5DF),
-                                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-                              ),
-                              child: (fotoBase64 != null && fotoBase64.isNotEmpty)
-                                  ? ClipRRect(
-                                      borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-                                      child: Image.memory(
-                                        base64Decode(fotoBase64),
-                                        fit: BoxFit.cover,
-                                        width: double.infinity,
-                                      ),
-                                    )
-                                  : Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        const Text('👗', style: TextStyle(fontSize: 28)),
-                                        const SizedBox(height: 6),
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                                          child: Text(
-                                            title,
-                                            textAlign: TextAlign.center,
-                                            style: const TextStyle(
-                                                color: Colors.black87, fontWeight: FontWeight.w600, fontSize: 12),
-                                          ),
-                                        ),
-                                      ],
+                            child: GestureDetector(
+                              onTap: () => _openFullDetail(title, subtitle, tipo, fotoBase64),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Container(
+                                    width: double.infinity,
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFE8E5DF),
+                                      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
                                     ),
+                                    child: (fotoBase64 != null && fotoBase64.isNotEmpty)
+                                        ? ClipRRect(
+                                            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+                                            child: Image.memory(
+                                              base64Decode(fotoBase64),
+                                              fit: BoxFit.cover,
+                                              width: double.infinity,
+                                            ),
+                                          )
+                                        : Column(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              const Text('👗', style: TextStyle(fontSize: 28)),
+                                              const SizedBox(height: 6),
+                                              Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                                                child: Text(
+                                                  title,
+                                                  textAlign: TextAlign.center,
+                                                  style: const TextStyle(
+                                                      color: Colors.black87, fontWeight: FontWeight.w600, fontSize: 12),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                  ),
+                                  Positioned(
+                                    top: 8,
+                                    right: 8,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(5),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withOpacity(0.45),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Icon(Icons.fullscreen, color: Colors.white, size: 16),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           Padding(
@@ -199,18 +239,46 @@ class _CatalogScreenState extends State<CatalogScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  title,
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  subtitle,
-                                  style: const TextStyle(color: Colors.grey, fontSize: 10),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                GestureDetector(
+                                  onTap: () => _openFullDetail(title, subtitle, tipo, fotoBase64),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      if (tipo.isNotEmpty) ...[
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF7EBEB),
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            tipo,
+                                            style: const TextStyle(
+                                              color: Color(0xFF9E5A5A),
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                      ],
+                                      Text(
+                                        title,
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        subtitle,
+                                        style: const TextStyle(color: Colors.grey, fontSize: 10),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                                 if (widget.isAdmin) ...[
                                   const SizedBox(height: 8),
@@ -275,6 +343,180 @@ class _CatalogScreenState extends State<CatalogScreen> {
                   },
                 );
               },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CatalogDetailScreen extends StatelessWidget {
+  final String title;
+  final String description;
+  final String tipo;
+  final String? fotoBase64;
+
+  const _CatalogDetailScreen({
+    required this.title,
+    required this.description,
+    required this.tipo,
+    required this.fotoBase64,
+  });
+
+  void _openFullScreenPhoto(BuildContext context, String base64Image) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            elevation: 0,
+            leading: IconButton(
+              icon: const Icon(Icons.close, color: Colors.white, size: 26),
+              onPressed: () => Navigator.pop(context),
+            ),
+            title: Text(
+              title,
+              style: const TextStyle(color: Colors.white, fontSize: 16),
+            ),
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              minScale: 0.8,
+              maxScale: 5.0,
+              child: Image.memory(
+                base64Decode(base64Image),
+                fit: BoxFit.contain,
+                width: double.infinity,
+                height: double.infinity,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F5F0),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          'Detalle del Trabajo',
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 18),
+        ),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GestureDetector(
+              onTap: (fotoBase64 != null && fotoBase64!.isNotEmpty)
+                  ? () => _openFullScreenPhoto(context, fotoBase64!)
+                  : null,
+              child: Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(minHeight: 280, maxHeight: 420),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE8E5DF),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: (fotoBase64 != null && fotoBase64!.isNotEmpty)
+                    ? Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(20),
+                            child: Image.memory(
+                              base64Decode(fotoBase64!),
+                              fit: BoxFit.contain,
+                              width: double.infinity,
+                            ),
+                          ),
+                          Positioned(
+                            bottom: 12,
+                            right: 12,
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withOpacity(0.55),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(Icons.zoom_out_map, color: Colors.white, size: 18),
+                            ),
+                          ),
+                        ],
+                      )
+                    : const Center(
+                        child: Text('👗', style: TextStyle(fontSize: 64)),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'DETALLE DE LA PRENDA',
+                    style: TextStyle(
+                      color: Colors.grey,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                  if (tipo.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF7EBEB),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        tipo,
+                        style: const TextStyle(
+                          color: Color(0xFF9E5A5A),
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Text(
+                    title,
+                    style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black87),
+                  ),
+                  const Divider(height: 24),
+                  const Text(
+                    'Descripción',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    description.trim().isNotEmpty ? description : 'Sin descripción adicional.',
+                    style: const TextStyle(fontSize: 14, height: 1.5, color: Colors.black87),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
