@@ -27,17 +27,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     String orderId,
     String newStatus,
     String clientId,
-    String folio,
+    String garmentTitle,
   ) async {
     await FirebaseFirestore.instance.collection('pedidos').doc(orderId).update({
       'estado': newStatus,
     });
 
-    // Notificar a la clienta sobre el cambio de estado
+    // Notificar a la clienta usando el nombre de la prenda en lugar del folio
     await FirebaseFirestore.instance.collection('notificaciones').add({
       'id_usuario': clientId,
       'id_pedido': orderId,
-      'mensaje': 'Tu pedido $folio cambió a "$newStatus".',
+      'mensaje': 'Tu pedido "$garmentTitle" cambió a "$newStatus".',
       'leida': false,
       'fecha_envio': FieldValue.serverTimestamp(),
     });
@@ -295,10 +295,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
         stream: FirebaseFirestore.instance.collection('pedidos').snapshots(),
         builder: (context, snapshot) {
           final docs = snapshot.data?.docs ?? [];
-          final int pendientes = docs.where((d) {
+
+          // Separar pedidos activos de los entregados o cancelados
+          final activeDocs = docs.where((d) {
             final st = (d.data() as Map<String, dynamic>)['estado'] ?? '';
             return st != 'Entregado' && st != 'Cancelado';
-          }).length;
+          }).toList();
+
+          final completedDocs = docs.where((d) {
+            final st = (d.data() as Map<String, dynamic>)['estado'] ?? '';
+            return st == 'Entregado' || st == 'Cancelado';
+          }).toList();
 
           return SingleChildScrollView(
             padding: const EdgeInsets.all(16.0),
@@ -320,7 +327,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     Expanded(
                       child: _buildMetricCard(
                         icon: Icons.checkroom,
-                        value: '$pendientes',
+                        value: '${activeDocs.length}',
                         title: 'Pedidos activos',
                         subtitle: 'En taller',
                       ),
@@ -328,56 +335,57 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _buildMetricCard(
-                        icon: Icons.calendar_today_outlined,
-                        value: '${docs.length}',
-                        title: 'Total registrados',
-                        subtitle: 'Historial',
+                        icon: Icons.check_circle_outline,
+                        value: '${completedDocs.length}',
+                        title: 'Entregados',
+                        subtitle: 'Terminados',
                       ),
                     ),
                   ],
                 ),
 
                 const SizedBox(height: 28),
-                const Text('Pedidos del taller', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const Text('Pedidos en taller', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
 
                 if (snapshot.connectionState == ConnectionState.waiting)
                   const Center(child: CircularProgressIndicator(color: Color(0xFFD49B9B)))
-                else if (docs.isEmpty)
+                else if (activeDocs.isEmpty)
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
                     child: const Center(
-                      child: Text('No hay pedidos en el taller todavía.', style: TextStyle(color: Colors.grey)),
+                      child: Text('No hay pedidos pendientes en el taller.', style: TextStyle(color: Colors.grey)),
                     ),
                   )
                 else
                   Column(
-                    children: docs.map((doc) {
+                    children: activeDocs.map((doc) {
                       final data = doc.data() as Map<String, dynamic>;
                       final String currentStatus = data['estado'] ?? 'En espera de aceptación';
                       final String validStatus =
                           _opcionesEstado.contains(currentStatus) ? currentStatus : _opcionesEstado.first;
+                      final String title = data['titulo_prenda'] ?? 'Pedido';
 
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 12.0),
                         child: _buildOrderCard(
                           orderId: doc.id,
                           clientId: data['id_usuario'] ?? '',
-                          id: data['folio'] ?? '#000',
                           client: data['nombre_cliente'] ?? 'Clienta',
-                          title: data['titulo_prenda'] ?? 'Pedido',
+                          title: title,
                           date: 'Entrega · ${data['fecha_entrega'] ?? ''}',
                           price: '\$${data['costo_total'] ?? '0.00'}',
                           currentStatus: validStatus,
+                          isCompleted: false,
                           onStatusChanged: (val) {
                             if (val != null) {
                               _updateOrderStatus(
                                 doc.id,
                                 val,
                                 data['id_usuario'] ?? '',
-                                data['folio'] ?? '#000',
+                                title,
                               );
                             }
                           },
@@ -385,6 +393,65 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       );
                     }).toList(),
                   ),
+
+                // Sección separada para pedidos entregados / cancelados
+                if (completedDocs.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  Row(
+                    children: [
+                      const Text(
+                        'Pedidos entregados',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8E4DC),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${completedDocs.length}',
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black54),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Column(
+                    children: completedDocs.map((doc) {
+                      final data = doc.data() as Map<String, dynamic>;
+                      final String currentStatus = data['estado'] ?? 'Entregado';
+                      final String validStatus =
+                          _opcionesEstado.contains(currentStatus) ? currentStatus : 'Entregado';
+                      final String title = data['titulo_prenda'] ?? 'Pedido';
+
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12.0),
+                        child: _buildOrderCard(
+                          orderId: doc.id,
+                          clientId: data['id_usuario'] ?? '',
+                          client: data['nombre_cliente'] ?? 'Clienta',
+                          title: title,
+                          date: 'Entrega · ${data['fecha_entrega'] ?? ''}',
+                          price: '\$${data['costo_total'] ?? '0.00'}',
+                          currentStatus: validStatus,
+                          isCompleted: true,
+                          onStatusChanged: (val) {
+                            if (val != null) {
+                              _updateOrderStatus(
+                                doc.id,
+                                val,
+                                data['id_usuario'] ?? '',
+                                title,
+                              );
+                            }
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
               ],
             ),
           );
@@ -419,17 +486,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildOrderCard({
     required String orderId,
     required String clientId,
-    required String id,
     required String client,
     required String title,
     required String date,
     required String price,
     required String currentStatus,
+    required bool isCompleted,
     required ValueChanged<String?> onStatusChanged,
   }) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: isCompleted ? Colors.white.withOpacity(0.75) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Column(
         children: [
           Row(
@@ -438,14 +508,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: const Color(0xFFF7F5F0), borderRadius: BorderRadius.circular(12)),
-                child: const Icon(Icons.content_cut, color: Color(0xFFD49B9B), size: 22),
+                child: Icon(
+                  isCompleted ? Icons.check_circle_outline : Icons.content_cut,
+                  color: isCompleted ? Colors.green.shade400 : const Color(0xFFD49B9B),
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('$id · $client', style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                    Text(client, style: const TextStyle(color: Colors.grey, fontSize: 12)),
                     const SizedBox(height: 2),
                     Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                     Text(date, style: const TextStyle(color: Colors.grey, fontSize: 12)),
