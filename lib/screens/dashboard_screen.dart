@@ -14,6 +14,8 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  final String? _uid = FirebaseAuth.instance.currentUser?.uid;
+
   final List<String> _opcionesEstado = [
     'En espera de aceptación',
     'En proceso',
@@ -22,6 +24,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
     'Entregado',
     'Cancelado',
   ];
+
+  String _getInitials(String fullName) {
+  final cleaned = fullName.replaceAll(RegExp(r'[^a-zA-ZÀ-ÿ\s]'), '').trim();
+  final parts = cleaned.split(RegExp(r'\s+'));
+  if (parts.isEmpty || parts.first.isEmpty) return 'AC';
+  if (parts.length == 1) {
+    return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
+  }
+  return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+}
 
   Future<void> _updateOrderStatus(
     String orderId,
@@ -165,22 +177,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
           children: [
             DrawerHeader(
               decoration: const BoxDecoration(color: Colors.white),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  RichText(
-                    text: const TextSpan(
-                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.black),
-                      children: [
-                        TextSpan(text: 'costura'),
-                        TextSpan(text: '.', style: TextStyle(color: Color(0xFFD49B9B))),
-                      ],
-                    ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: RichText(
+                  text: const TextSpan(
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black),
+                    children: [
+                      TextSpan(text: 'The Dorcas Thread'),
+                      TextSpan(text: '.', style: TextStyle(color: Color(0xFFD49B9B))),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  const Text('Módulo Costurera', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                ],
+                ),
               ),
             ),
             ListTile(
@@ -238,9 +245,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         title: RichText(
           text: const TextSpan(
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black),
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.black),
             children: [
-              TextSpan(text: 'costura'),
+              TextSpan(text: 'The Dorcas Thread'),
               TextSpan(text: '.', style: TextStyle(color: Color(0xFFD49B9B))),
             ],
           ),
@@ -278,15 +285,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
               );
             },
           ),
-          GestureDetector(
-            onTap: () {
-              Navigator.push(context, MaterialPageRoute(builder: (context) => const ProfileScreen(isAdmin: true)));
+          StreamBuilder<DocumentSnapshot>(
+            stream: FirebaseFirestore.instance.collection('usuarios').doc(_uid).snapshots(),
+            builder: (context, snapshot) {
+              final data = snapshot.data?.data() as Map<String, dynamic>?;
+              final String fullName = (data?['nombre'] ?? 'Ana Costurera').toString();
+              return GestureDetector(
+                onTap: () {
+                  Navigator.push(context, MaterialPageRoute(builder: (context) => const ProfileScreen(isAdmin: true)));
+                },
+                child: CircleAvatar(
+                  backgroundColor: const Color(0xFF2C3E50),
+                  radius: 16,
+                  child: Text(
+                    _getInitials(fullName),
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              );
             },
-            child: const CircleAvatar(
-              backgroundColor: Color(0xFF2C3E50),
-              radius: 16,
-              child: Text('AC', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-            ),
           ),
           const SizedBox(width: 16),
         ],
@@ -312,12 +329,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'MÓDULO COSTURERA',
-                  style: TextStyle(color: Colors.grey, fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8),
+                StreamBuilder<DocumentSnapshot>(
+                  stream: FirebaseFirestore.instance.collection('usuarios').doc(_uid).snapshots(),
+                  builder: (context, userSnap) {
+                    final uData = userSnap.data?.data() as Map<String, dynamic>?;
+                    final String firstName = (uData?['nombre'] ?? 'Ana').toString().split(' ').first;
+                    return Text(
+                      'Buenos días, $firstName ✨',
+                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                    );
+                  },
                 ),
-                const SizedBox(height: 4),
-                const Text('Buenos días, Ana ✨', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
                 const Text('Aquí tienes el resumen de tu taller.', style: TextStyle(color: Colors.grey, fontSize: 15)),
                 const SizedBox(height: 20),
 

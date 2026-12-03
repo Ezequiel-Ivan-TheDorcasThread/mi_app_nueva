@@ -20,6 +20,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
   bool _isSaving = false;
   bool _initialized = false;
 
+  String _getInitials(String fullName, bool isAdmin) {
+    final cleaned = fullName.replaceAll(RegExp(r'[^a-zA-ZÀ-ÿ\s]'), '').trim();
+    final parts = cleaned.split(RegExp(r'\s+'));
+    if (parts.isEmpty || parts.first.isEmpty) return isAdmin ? 'AC' : 'CL';
+    if (parts.length == 1) {
+      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
+    }
+    return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+  }
+
   @override
   void dispose() {
     _phoneController.dispose();
@@ -199,9 +209,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   _initialized = true;
                 }
 
-                final String initials = name.isNotEmpty
-                    ? name.trim().split(' ').map((e) => e[0]).take(2).join().toUpperCase()
-                    : (widget.isAdmin ? 'AC' : 'CL');
+                final String initials = _getInitials(name, widget.isAdmin);
 
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(16.0),

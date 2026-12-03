@@ -16,9 +16,20 @@ class ClientScreen extends StatefulWidget {
 class _ClientScreenState extends State<ClientScreen> {
   final String? _uid = FirebaseAuth.instance.currentUser?.uid;
 
+String _getInitials(String fullName) {
+  final cleaned = fullName.replaceAll(RegExp(r'[^a-zA-ZÀ-ÿ\s]'), '').trim();
+  final parts = cleaned.split(RegExp(r'\s+'));
+  if (parts.isEmpty || parts.first.isEmpty) return 'AC';
+  if (parts.length == 1) {
+    return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
+  }
+  return '${parts.first[0]}${parts[1][0]}'.toUpperCase();
+}
+
   Color _getStatusBg(String status) {
     switch (status) {
       case 'En proceso':
+      case 'Entregado':
         return const Color(0xFFE8F5E9);
       case 'Listo para prueba':
       case 'Listo para entrega':
@@ -33,6 +44,7 @@ class _ClientScreenState extends State<ClientScreen> {
   Color _getStatusTextColor(String status) {
     switch (status) {
       case 'En proceso':
+      case 'Entregado':
         return const Color(0xFF2E7D32);
       case 'Listo para prueba':
       case 'Listo para entrega':
@@ -44,7 +56,7 @@ class _ClientScreenState extends State<ClientScreen> {
     }
   }
 
-  Future<void> _cancelOrder(String orderId, String folio) async {
+  Future<void> _cancelOrder(String orderId, String garmentTitle) async {
     await FirebaseFirestore.instance.collection('pedidos').doc(orderId).update({
       'estado': 'Cancelado',
     });
@@ -52,7 +64,7 @@ class _ClientScreenState extends State<ClientScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Pedido $folio marcado como Cancelado'),
+          content: Text('Pedido "$garmentTitle" marcado como Cancelado'),
           backgroundColor: const Color(0xFFC62828),
         ),
       );
@@ -180,22 +192,17 @@ class _ClientScreenState extends State<ClientScreen> {
           children: [
             DrawerHeader(
               decoration: const BoxDecoration(color: Colors.white),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  RichText(
-                    text: const TextSpan(
-                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Colors.black),
-                      children: [
-                        TextSpan(text: 'costura'),
-                        TextSpan(text: '.', style: TextStyle(color: Color(0xFFD49B9B))),
-                      ],
-                    ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: RichText(
+                  text: const TextSpan(
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black),
+                    children: [
+                      TextSpan(text: 'The Dorcas Thread'),
+                      TextSpan(text: '.', style: TextStyle(color: Color(0xFFD49B9B))),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  const Text('Módulo Clienta', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                ],
+                ),
               ),
             ),
             ListTile(
@@ -251,9 +258,9 @@ class _ClientScreenState extends State<ClientScreen> {
         ),
         title: RichText(
           text: const TextSpan(
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black),
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: Colors.black),
             children: [
-              TextSpan(text: 'costura'),
+              TextSpan(text: 'The Dorcas Thread'),
               TextSpan(text: '.', style: TextStyle(color: Color(0xFFD49B9B))),
             ],
           ),
@@ -291,18 +298,28 @@ class _ClientScreenState extends State<ClientScreen> {
               );
             },
           ),
-          GestureDetector(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const ProfileScreen(isAdmin: false)),
+          StreamBuilder<DocumentSnapshot>(
+            stream: FirebaseFirestore.instance.collection('usuarios').doc(_uid).snapshots(),
+            builder: (context, snapshot) {
+              final data = snapshot.data?.data() as Map<String, dynamic>?;
+              final String fullName = (data?['nombre'] ?? 'Usuario').toString();
+              return GestureDetector(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const ProfileScreen(isAdmin: false)),
+                  );
+                },
+                child: CircleAvatar(
+                  backgroundColor: const Color(0xFFD49B9B),
+                  radius: 16,
+                  child: Text(
+                    _getInitials(fullName),
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                ),
               );
             },
-            child: const CircleAvatar(
-              backgroundColor: Color(0xFFD49B9B),
-              radius: 16,
-              child: Text('MG', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
-            ),
           ),
           const SizedBox(width: 16),
         ],
@@ -421,25 +438,97 @@ class _ClientScreenState extends State<ClientScreen> {
                   );
                 }
 
+                final activeDocs = docs.where((d) {
+                  final st = (d.data() as Map<String, dynamic>)['estado'] ?? '';
+                  return st != 'Entregado' && st != 'Cancelado';
+                }).toList();
+
+                final completedDocs = docs.where((d) {
+                  final st = (d.data() as Map<String, dynamic>)['estado'] ?? '';
+                  return st == 'Entregado' || st == 'Cancelado';
+                }).toList();
+
                 return Column(
-                  children: docs.map((doc) {
-                    final data = doc.data() as Map<String, dynamic>;
-                    final String status = data['estado'] ?? 'En espera de aceptación';
-                    final String folio = data['folio'] ?? '#000';
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12.0),
-                      child: _buildOrderCard(
-                        context: context,
-                        orderId: doc.id,
-                        id: folio,
-                        title: data['titulo_prenda'] ?? 'Servicio',
-                        date: 'Entrega · ${data['fecha_entrega'] ?? ''}',
-                        statusText: status,
-                        statusBg: _getStatusBg(status),
-                        statusTextColor: _getStatusTextColor(status),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (activeDocs.isEmpty)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+                        child: const Center(
+                          child: Text(
+                            'No tienes pedidos activos en este momento.',
+                            style: TextStyle(color: Colors.grey, fontSize: 13),
+                          ),
+                        ),
+                      )
+                    else
+                      Column(
+                        children: activeDocs.map((doc) {
+                          final data = doc.data() as Map<String, dynamic>;
+                          final String status = data['estado'] ?? 'En espera de aceptación';
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12.0),
+                            child: _buildOrderCard(
+                              context: context,
+                              orderId: doc.id,
+                              title: data['titulo_prenda'] ?? 'Servicio',
+                              date: 'Entrega · ${data['fecha_entrega'] ?? ''}',
+                              statusText: status,
+                              statusBg: _getStatusBg(status),
+                              statusTextColor: _getStatusTextColor(status),
+                              isCompleted: false,
+                            ),
+                          );
+                        }).toList(),
                       ),
-                    );
-                  }).toList(),
+
+                    // Sección separada para pedidos entregados / cancelados
+                    if (completedDocs.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          const Text(
+                            'Pedidos entregados',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.black87),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE8E4DC),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '${completedDocs.length}',
+                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.black54),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Column(
+                        children: completedDocs.map((doc) {
+                          final data = doc.data() as Map<String, dynamic>;
+                          final String status = data['estado'] ?? 'Entregado';
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 12.0),
+                            child: _buildOrderCard(
+                              context: context,
+                              orderId: doc.id,
+                              title: data['titulo_prenda'] ?? 'Servicio',
+                              date: 'Entrega · ${data['fecha_entrega'] ?? ''}',
+                              statusText: status,
+                              statusBg: _getStatusBg(status),
+                              statusTextColor: _getStatusTextColor(status),
+                              isCompleted: true,
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ],
                 );
               },
             ),
@@ -489,16 +578,19 @@ class _ClientScreenState extends State<ClientScreen> {
   Widget _buildOrderCard({
     required BuildContext context,
     required String orderId,
-    required String id,
     required String title,
     required String date,
     required String statusText,
     required Color statusBg,
     required Color statusTextColor,
+    required bool isCompleted,
   }) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(
+        color: isCompleted ? Colors.white.withOpacity(0.75) : Colors.white,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Column(
         children: [
           Row(
@@ -507,45 +599,49 @@ class _ClientScreenState extends State<ClientScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(color: const Color(0xFFF7F5F0), borderRadius: BorderRadius.circular(12)),
-                child: const Icon(Icons.content_cut, color: Color(0xFFD49B9B), size: 22),
+                child: Icon(
+                  isCompleted ? Icons.check_circle_outline : Icons.content_cut,
+                  color: isCompleted ? Colors.green.shade400 : const Color(0xFFD49B9B),
+                  size: 22,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(id, style: const TextStyle(color: Colors.grey, fontSize: 12)),
-                    const SizedBox(height: 2),
                     Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                    const SizedBox(height: 2),
                     Text(date, style: const TextStyle(color: Colors.grey, fontSize: 12)),
                   ],
                 ),
               ),
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.more_horiz, color: Colors.grey),
-                color: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                onSelected: (value) {
-                  if (value == 'details') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => OrderDetailScreen(isAdmin: false, orderId: orderId)),
-                    );
-                  } else if (value == 'cancel') {
-                    _cancelOrder(orderId, id);
-                  }
-                },
-                itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-                  const PopupMenuItem<String>(
-                    value: 'details',
-                    child: Text('Ver detalles', style: TextStyle(fontSize: 13)),
-                  ),
-                  const PopupMenuItem<String>(
-                    value: 'cancel',
-                    child: Text('Cancelar pedido', style: TextStyle(fontSize: 13, color: Color(0xFFC62828))),
-                  ),
-                ],
-              ),
+              if (!isCompleted)
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_horiz, color: Colors.grey),
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  onSelected: (value) {
+                    if (value == 'details') {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => OrderDetailScreen(isAdmin: false, orderId: orderId)),
+                      );
+                    } else if (value == 'cancel') {
+                      _cancelOrder(orderId, title);
+                    }
+                  },
+                  itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+                    const PopupMenuItem<String>(
+                      value: 'details',
+                      child: Text('Ver detalles', style: TextStyle(fontSize: 13)),
+                    ),
+                    const PopupMenuItem<String>(
+                      value: 'cancel',
+                      child: Text('Cancelar pedido', style: TextStyle(fontSize: 13, color: Color(0xFFC62828))),
+                    ),
+                  ],
+                ),
             ],
           ),
           const SizedBox(height: 14),

@@ -31,10 +31,8 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // Cerramos cualquier sesión previa guardada en caché
       await FirebaseAuth.instance.signOut();
 
-      // 1. Validación estricta en Firebase Authentication
       final UserCredential userCredential =
           await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: _emailController.text.trim(),
@@ -46,7 +44,6 @@ class _LoginScreenState extends State<LoginScreen> {
         throw Exception('No se pudo verificar el usuario.');
       }
 
-      // 2. Consultar el rol del usuario en Firestore
       final DocumentSnapshot userDoc = await FirebaseFirestore.instance
           .collection('usuarios')
           .doc(user.uid)
@@ -68,7 +65,6 @@ class _LoginScreenState extends State<LoginScreen> {
       final data = userDoc.data() as Map<String, dynamic>;
       final String rol = data['rol'] ?? 'cliente';
 
-      // 3. Redirigir según el rol guardado en Firestore
       if (rol == 'costurera') {
         Navigator.push(
           context,
@@ -127,17 +123,18 @@ class _LoginScreenState extends State<LoginScreen> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               RichText(
+                textAlign: TextAlign.center,
                 text: const TextSpan(
-                  style: TextStyle(fontSize: 34, fontWeight: FontWeight.bold, color: Colors.black),
+                  style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.black),
                   children: [
-                    TextSpan(text: 'costura'),
+                    TextSpan(text: 'The Dorcas Thread'),
                     TextSpan(text: '.', style: TextStyle(color: Color(0xFFD49B9B))),
                   ],
                 ),
               ),
               const SizedBox(height: 8),
               const Text(
-                'The Dorcas Thread · Taller de Costura',
+                'Taller de Costura',
                 style: TextStyle(color: Colors.grey, fontSize: 13),
               ),
               const SizedBox(height: 32),

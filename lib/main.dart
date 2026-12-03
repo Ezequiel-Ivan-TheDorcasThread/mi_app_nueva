@@ -19,7 +19,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Costura',
+      title: 'The Dorcas Thread',
       theme: ThemeData(
         primaryColor: const Color(0xFFD49B9B),
         scaffoldBackgroundColor: const Color(0xFFF7F5F0),
